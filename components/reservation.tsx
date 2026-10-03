@@ -54,34 +54,24 @@ export function Reservation() {
   // Validation functions
   const validateDate = (date: string): string => {
     if (!date) return "Datum is verplicht"
-    
+
     const selectedDate = new Date(date)
     const today = new Date()
     today.setHours(0, 0, 0, 0)
-    
-    if (selectedDate < today) {
-      return "Je kunt geen reservering maken voor een datum in het verleden"
+
+    if (selectedDate <= today) {
+      return "Vandaag is gesloten voor reserveringen. Kies een toekomstige datum."
     }
-    
+
     // Check if date is more than 30 days in the future
     const maxDate = new Date(today)
     maxDate.setDate(maxDate.getDate() + 30)
     maxDate.setHours(23, 59, 59, 999)
-    
+
     if (selectedDate > maxDate) {
       return "Reserveringen kunnen alleen worden gemaakt voor de komende 30 dagen"
     }
-    
-    // Restaurant is open 7 days a week - no closed days check needed
-    
-    // Check if booking is at least 2 hours in advance
-    const now = new Date()
-    const twoHoursFromNow = new Date(now.getTime() + 2 * 60 * 60 * 1000)
-    
-    if (selectedDate.getTime() === today.getTime() && now.getHours() >= 15) {
-      return "Voor reserveringen vandaag moet je minimaal 2 uur van tevoren boeken"
-    }
-    
+
     return ""
   }
 
@@ -302,8 +292,7 @@ export function Reservation() {
                 <h3 className="font-semibold text-amber-900 dark:text-amber-100">Openingstijden</h3>
               </div>
               <div className="text-sm text-amber-800 dark:text-amber-200 space-y-1">
-                <p>Dinsdag - Zondag: 17:00 - 23:00</p>
-                <p>Maandag: Gesloten</p>
+                <p>Maandag - Zondag: 17:00 - 23:00</p>
                 <p className="text-xs opacity-75">Keuken sluit om 22:00</p>
               </div>
             </div>
@@ -547,7 +536,12 @@ export function Reservation() {
                           onFocus={() => setFocusedField("date")}
                           onBlur={() => setFocusedField(null)}
                           required
-                          min={new Date().toISOString().split('T')[0]}
+                          min={(() => {
+                            const tomorrow = new Date()
+                            tomorrow.setDate(tomorrow.getDate() + 1)
+                            tomorrow.setHours(0, 0, 0, 0)
+                            return tomorrow.toISOString().split('T')[0]
+                          })()}
                           max={(() => {
                             const maxDate = new Date()
                             maxDate.setDate(maxDate.getDate() + 30)
