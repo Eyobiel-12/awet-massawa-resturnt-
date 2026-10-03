@@ -67,6 +67,48 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const selectedDate = new Date(date)
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+
+    if (selectedDate <= today) {
+      return NextResponse.json(
+        { success: false, error: "Vandaag is gesloten voor reserveringen. Kies een toekomstige datum." },
+        { status: 400 }
+      )
+    }
+
+    const maxDate = new Date(today)
+    maxDate.setDate(maxDate.getDate() + 30)
+    maxDate.setHours(23, 59, 59, 999)
+
+    if (selectedDate > maxDate) {
+      return NextResponse.json(
+        { success: false, error: "Reserveringen kunnen alleen worden gemaakt voor de komende 30 dagen" },
+        { status: 400 }
+      )
+    }
+
+    const [hours, minutes] = String(time).split(":").map(Number)
+    const selectedTime = hours * 60 + minutes
+    const openTime = 17 * 60
+    const closeTime = 23 * 60
+    const kitchenCloseTime = 22 * 60
+
+    if (selectedTime < openTime || selectedTime >= closeTime) {
+      return NextResponse.json(
+        { success: false, error: "Kies een tijd tussen 17:00 en 22:30." },
+        { status: 400 }
+      )
+    }
+
+    if (selectedTime >= kitchenCloseTime) {
+      return NextResponse.json(
+        { success: false, error: "De keuken sluit om 22:00. Kies een eerdere tijd." },
+        { status: 400 }
+      )
+    }
+
     const reservation = await addReservation({
       name,
       email,
