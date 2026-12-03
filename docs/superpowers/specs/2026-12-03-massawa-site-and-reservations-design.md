@@ -1,7 +1,7 @@
 # Massawa: new website and reservation system — design
 
 Date: 2026-12-03
-Status: draft, waiting for owner approval
+Status: draft v2 (no table plan; bilingual content), waiting for owner approval
 
 ## 1. Intent
 
@@ -19,8 +19,8 @@ What success looks like:
 
 **Goals**
 - New public website: Home, Menu, About, Gallery, Visit/Contact, Reserve, Manage my booking, Privacy.
-- Online reservations with live availability based on opening hours, tables and capacity.
-- Admin panel: today view, reservation list, manual bookings and walk-ins, tables, all settings, guests, waitlist, menu and content editing, email texts, reports, staff accounts.
+- Online reservations with live availability based on opening hours and capacity (guest counts; no table plan).
+- Admin panel: today view, reservation list, manual bookings and walk-ins, all settings, guests, waitlist, menu and content editing, email texts, reports, staff accounts.
 - Emails via Resend: confirmations, changes, cancellations, reminders, waitlist offers, optional post-visit email, staff notifications.
 - Dutch and English for the site and guest emails.
 
@@ -33,7 +33,7 @@ What success looks like:
 - Native mobile apps.
 
 **Anti-goals (a failure even if it "works")**
-- Two parties booked onto the same table at the same time, or more covers in a slot than the owner allows.
+- More guests booked in a slot, or in the room at once, than the owner allows.
 - Any guest data reachable without staff login.
 - Staff locked out or the admin unusable on a phone or tablet during service.
 - A site that looks like a generic template, or a slow site on mobile.
@@ -97,7 +97,7 @@ Approved mockup: "Massawa Style Directions", version 3 (https://claude.ai/artifa
 
 - **Service periods per weekday:** one or more per day (e.g. Dinner 17:00–23:00), each with a "last booking time" (current: 21:30) and an on/off switch. Current hours: every day 17:00–23:00, kitchen closes 22:00, last booking 21:30.
 - **Slot interval:** 15 or 30 minutes (default 30).
-- **Table time by party size:** e.g. 1–2 guests 90 min, 3–4 guests 120 min, 5+ guests 150 min (defaults, editable).
+- **Visit length by party size ("table time"):** e.g. 1–2 guests 90 min, 3–4 guests 120 min, 5+ guests 150 min (defaults, editable).
 - **Pacing:** the maximum number of guests who can *arrive* in one slot (default 20), to protect the kitchen.
 - **Booking window:**
   - how many days ahead (default 30)
@@ -108,37 +108,37 @@ Approved mockup: "Massawa Style Directions", version 3 (https://claude.ai/artifa
 - **Closures and exceptions:**
   - closed dates or date ranges (holidays), with a reason shown to guests
   - special hours for a date
-  - blocking a single service period or specific tables for a date (e.g. a private event)
+  - blocking a single service period for a date, or lowering the capacity for a date (e.g. a private event)
 - **Change and cancel policy:** guests can change or cancel online up to X hours before (default 3). After that the link tells them to call.
 - **Waitlist:** on/off. How long a waitlist offer stays reserved (default 30 minutes).
 - **Emails:** sender name, reply-to address, staff notification address(es), reminder timing (default 24 hours before), post-visit email on/off (default off), and the editable texts (section 7.6).
 - **Restaurant details:** name, address, phone, email and social links, used across the site and emails.
 - **Guest data retention:** guests with no visits for N months are anonymised automatically (default 24).
 
-### 7.2 Tables
+### 7.2 Capacity instead of tables
 
-- Tables have a name/number, an area (e.g. Main room, Window, Terrace), minimum and maximum seats, "bookable online" yes/no, and a sort order.
-- **Combinations:** the owner defines which tables can be pushed together, with the seat range of the combination (e.g. T4+T5 for 5–8 guests).
-- Areas can be switched off for a date (e.g. terrace in winter).
+The owner decided that **tables are not managed in the system**: no table plan, no table assignment, no combinations. Staff seat guests themselves on the night. Availability works on **guest counts** only, with two limits set in the admin:
+- **Pacing:** the most guests who can *arrive* in one slot (default 20). This protects the kitchen.
+- **Room capacity:** the most guests who can be *in the restaurant at the same time* (default 60; the owner sets the real number). This protects the room.
+
+Both can be overridden for a specific date (e.g. a quieter Monday, or fewer seats during a private event).
 
 ### 7.3 Availability rule
 
 A time is offered to a guest when all of these hold:
 1. It falls inside an open service period, on or before the last booking time, and inside the booking window and notice period, and the date is not closed.
 2. The number of guests arriving in that slot, plus this party, stays at or under the pacing limit.
-3. There is an online-bookable table or allowed combination that fits the party size and is free for the whole table time (start to start + duration). Already-booked, seated or blocked tables count as taken. Cancelled and no-show bookings don't.
+3. At every moment from the start of the visit to its end (start + table time), the number of guests present, plus this party, stays at or under the room capacity.
 
-**Table choice:** pick the smallest single table that fits. If none fits, pick the smallest combination. Ties go to the table sort order.
+**No double booking:** creating or changing a reservation re-checks both limits inside one database transaction that locks the date's capacity (e.g. a per-date lock row), so two guests clicking at the same moment can't both take the last places. The loser gets "this time was just taken" and fresh times.
 
-**No double booking:** creating or changing a reservation re-checks availability and assigns the table inside one database transaction that locks the affected tables, so two guests clicking at the same moment can't both get the same table. The loser gets "this time was just taken" and fresh times.
+Staff may **override** (book above pacing or room capacity) from the admin, with a visible warning.
 
-Staff may **override** (book without a free table, or above pacing) from the admin, with a visible warning.
+**Which bookings hold space:** `requested`, `confirmed`, `arrived` and `seated` bookings, plus active waitlist offers (7.5), all count toward both limits. A `requested` booking holds space until staff decide, or until it expires automatically after a set time (setting, default 48 hours, and never later than 24 hours before the booking). Expired requests become `declined`, and the guest is emailed. *(Designer's call.)*
 
-**Which bookings hold space:** `requested`, `confirmed`, `arrived` and `seated` bookings, plus active waitlist offers (7.5), all hold their table(s) and count toward pacing. A `requested` booking holds space until staff decide, or until it expires automatically after a set time (setting, default 48 hours, and never later than 24 hours before the booking). Expired requests become `declined`, and the guest is emailed. *(Designer's call.)*
+**Group requests above the online maximum** are approved or declined by staff, who can see the capacity effect and override if needed. *(Designer's call.)*
 
-**Group requests above the online maximum** don't get a table automatically. Staff assign tables (and combinations) by hand when approving, and can override as above. *(Designer's call.)*
-
-**Closing time:** the last booking time limits *start* times only. A table block runs for the full table time but is cut off at the service period's closing time, since nothing is booked after close. A 21:30 booking for 6 therefore holds its table until 23:00. *(Designer's call.)*
+**Closing time:** the last booking time limits *start* times only. A visit counts toward room capacity for its full table time, cut off at the service period's closing time. *(Designer's call.)*
 
 ### 7.4 Reservation lifecycle
 
@@ -156,7 +156,6 @@ Statuses:
 Each reservation stores:
 - date and time
 - party size
-- assigned table(s)
 - guest
 - notes from the guest
 - internal staff notes
@@ -183,7 +182,7 @@ Protection: rate limiting per IP on the availability and booking endpoints, a hi
 
 **Waitlist:**
 - When the guest's time is full, they can join the waitlist for that date with a preferred time range.
-- When capacity frees up, the first guest on the list whose party fits the freed space and whose time range includes an available time gets an email offer. The offer is a temporary hold on a specific table and time, created inside the same locking transaction as bookings, so no one else can take it during the offer period. *(Designer's call.)*
+- When capacity frees up, the first guest on the list whose party fits the freed space and whose time range includes an available time gets an email offer. The offer is a temporary hold on that time for their party, created inside the same locking transaction as bookings, so no one else can take those places during the offer period. *(Designer's call.)*
 - If they don't take it, the next guest gets the offer.
 - Staff see the waitlist in the today view and can book someone from it manually.
 
@@ -199,7 +198,7 @@ Every email is in the guest's language, uses one branded layout in the site styl
 | Booking changed | guest | after a change by the guest or staff |
 | Booking cancelled | guest | after a cancellation by either side |
 | Reminder | guest | X hours before (default 24), via an hourly cron job; sent once |
-| Waitlist offer | guest | when a table frees up |
+| Waitlist offer | guest | when places free up |
 | Thank you / feedback | guest | next day, only if switched on |
 | New booking / request / cancellation | restaurant | immediately |
 | Daily overview | restaurant | every day at 15:00 (time editable): tonight's bookings |
@@ -217,9 +216,9 @@ Login at `/admin` with email and password: passwords are hashed, sessions are se
 
 **Sections**
 - **Today:**
-  - a list of the evening's bookings, grouped by time, with party size, table, notes and tags
-  - a timeline per table (rows = tables, columns = time) showing occupied blocks
-  - status buttons (arrived, seated, completed, no-show) and table moves
+  - a list of the evening's bookings, grouped by time, with party size, notes and tags
+  - a timeline of guests expected and present per slot, against pacing and room capacity
+  - status buttons (arrived, seated, completed, no-show)
   - quick "walk-in" and "phone booking"
   - counters: covers booked, seated and still expected
   - the date can be switched to any day
@@ -233,7 +232,6 @@ Login at `/admin` with email and password: passwords are hashed, sessions are se
   - merge duplicates
   - export a guest's data
   - delete/anonymise a guest
-- **Tables:** tables, areas and combinations.
 - **Settings:** every setting in 7.1, plus closures and exceptions on a calendar.
 - **Menu:** categories and items (order, name, description, price, tags, photo, visible yes/no).
 - **Content:** home, about and gallery texts and photos per language. Photos are uploaded to Vercel Blob.
@@ -252,12 +250,10 @@ Login at `/admin` with email and password: passwords are hashed, sessions are se
 - `settings` (single row of typed settings; JSON per group is fine)
 - `service_periods`
 - `closures`
-- `tables`
-- `table_combinations`
-- `areas`
 - `guests`
 - `reservations`
-- `reservation_tables`
+- `capacity_overrides` (per-date pacing/room capacity)
+- `date_locks` (or another per-date lock for booking transactions)
 - `reservation_events` (history)
 - `waitlist_entries`
 - `email_templates`
@@ -272,7 +268,7 @@ Indexes on the reservation date/time and status, the guest email/phone, and the 
 
 ## 10. Launch and migration
 
-- Import **upcoming** reservations from the current Supabase table once at launch, so no booking is lost. Past ones are optional. Mapping: `name` is split into first and last name at the first space, `guests` text becomes a number, `pending` becomes `requested`, and `confirmed`/`cancelled` map directly. Imported bookings get tables assigned automatically by the normal rule where possible. Any that can't be placed are flagged in the today view for staff. *(Designer's call.)*
+- Import **upcoming** reservations from the current Supabase table once at launch, so no booking is lost. Past ones are optional. Mapping: `name` is split into first and last name at the first space, `guests` text becomes a number, `pending` becomes `requested`, and `confirmed`/`cancelled` map directly. Imported bookings are inserted as they are, even if they exceed the new limits; any that do are flagged in the today view for staff. *(Designer's call.)*
 - Owner actions needed before launch: verify the sending domain in Resend (DNS records), connect the new repo to Vercel and create the Neon database (or let Vercel's Neon integration do it), and give a one-time export of the Supabase `reservations` table, or its connection details, for the import.
 - Seed the menu from the old repo, and the current hours and phone number from the old site.
 - Switch the domain on Vercel to the new project once the owner approves the preview.
@@ -280,15 +276,15 @@ Indexes on the reservation date/time and status, the guest email/phone, and the 
 
 ## 11. Quality
 
-- Automated tests for the availability rule and table choice: edge cases around the last booking time, daylight-saving changes, combinations, pacing, the notice period, closures, and two bookings at once.
+- Automated tests for the availability rule: edge cases around the last booking time, closing time, daylight-saving changes, pacing, room capacity over overlapping visits, the notice period, closures, date overrides, held requests and waitlist offers, and two bookings at once.
 - End-to-end test of the guest booking flow, change, cancel, and the admin today view.
 - Every pull request deploys a Vercel preview linked to a Neon branch database.
 - Lighthouse on mobile: performance 90+ and accessibility 95+ on Home and Reserve.
 
 ## 12. Calls made by the designer (owner can change)
 
-- Dutch as the default language, with English as the second.
-- Default setting values: 30-minute slots, table times 90/120/150, pacing 20, 30 days ahead, 2 hours notice, same-day off, online party size 1–10, group requests up to 30, auto-confirm, change/cancel until 3 hours before, waitlist on with a 30-minute hold, reminder 24 hours before, post-visit email off, anonymise after 24 months, daily overview at 15:00.
+- Dutch as the default language, with English as the second. All guest-facing content (menu, gallery captions, page texts, emails) is stored in both languages. The designer writes the Dutch menu descriptions and texts; the owner checks them before launch. Dish names (Kitfo, Tibs, …) stay as they are.
+- Default setting values: 30-minute slots, table times 90/120/150, pacing 20, room capacity 60 (to be set to the real number), 30 days ahead, 2 hours notice, same-day off, online party size 1–10, group requests up to 30, auto-confirm, change/cancel until 3 hours before, waitlist on with a 30-minute hold, reminder 24 hours before, post-visit email off, anonymise after 24 months, daily overview at 15:00.
 - Spam protection with rate limiting and a honeypot, with no captcha by default.
 - Newsletter opt-in is stored but no newsletter is sent (out of scope).
 - Vercel Blob for photo uploads, Vercel Analytics (cookieless) for traffic.
